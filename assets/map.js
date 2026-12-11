@@ -71,14 +71,17 @@
       try { onUnavailable(); } catch (e) {}
     }
     if (!container) { failOnce(); return null; }
-    waitMapLibre(function () {
-      try { createMap(); } catch (e) { failOnce(); }
-    }, failOnce);
-
+    /* 注意：以下宣告必須放在 waitMapLibre 之前。MapLibre 已載入時，
+       waitMapLibre 會同步執行 createMap；若宣告寫在它後面，
+       `var map = null` 會在 createMap 之後執行，把剛建好的地圖蓋回 null，
+       造成篩選重掛後標記掛不上、focusPlace 永遠排隊（2026-12-11 實測抓到的 bug）。 */
     var map = null, markers = [], selectedIndex = null, markerClickedAt = 0, loaded = false;
     /* 聚焦目標還沒辦法執行時（地圖尚未建立或 style 還沒 load）先記下來，
        等 load 完成後再執行一次，避免聚焦請求在地圖就緒前被丟掉。 */
     var pendingFocus = null;
+    waitMapLibre(function () {
+      try { createMap(); } catch (e) { failOnce(); }
+    }, failOnce);
     function createMap() {
       var places = options.places || [];
       var opts = {
