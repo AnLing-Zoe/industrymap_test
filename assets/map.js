@@ -76,6 +76,9 @@
     }, failOnce);
 
     var map = null, markers = [], selectedIndex = null, markerClickedAt = 0, loaded = false;
+    /* 聚焦目標還沒辦法執行時（地圖尚未建立或 style 還沒 load）先記下來，
+       等 load 完成後再執行一次，避免聚焦請求在地圖就緒前被丟掉。 */
+    var pendingFocus = null;
     function createMap() {
       var places = options.places || [];
       var opts = {
@@ -101,6 +104,11 @@
         loaded = true; clearTimeout(loadTimer);
         addBuildings3D();
         buildMarkers();
+        /* 地圖就緒後補做先前排隊的聚焦（focusPlace 在未就緒時記下的目標） */
+        if (pendingFocus) {
+          var pf = pendingFocus; pendingFocus = null;
+          focusPlace(pf.index, pf.zoom);
+        }
       });
       map.on("error", function (e) {
         if (!loaded && e && e.error && (e.error.status === 404 || e.error.status === 403)) failOnce();
@@ -161,16 +169,38 @@
         m.el.classList.toggle("map-marker--on", i === selectedIndex);
       });
     }
+    /* 把鏡頭移到指定據點並放大，絕對不 destroy/重建地圖：
+       重建會重新載 style、重掛全部標記，標記常在重建後出不來。
+       地圖還沒就緒時先把目標排隊，等 load 完成後再執行。 */
+    function focusPlace(index, zoom) {
+      var places = options.places || [];
+      if (index === null || index === undefined || index < 0 || index >= places.length) return false;
+      selectedIndex = index;
+      applySelected();
+      if (!map || !loaded) { pendingFocus = { index: index, zoom: zoom || 15 }; return false; }
+      var p = places[index];
+      var center = [p.lng, p.lat];
+      var z = zoom || 15;
+      try {
+        if (typeof map.flyTo === "function") map.flyTo({ center: center, zoom: z, essential: true });
+        else if (typeof map.easeTo === "function") map.easeTo({ center: center, zoom: z });
+        else { map.setCenter(center); map.setZoom(z); }
+      } catch (e) {
+        try { map.setCenter(center); map.setZoom(z); } catch (e2) {}
+      }
+      return true;
+    }
     return {
       destroy: function () {
         try { if (map) map.remove(); } catch (e) {}
-        map = null; markers = [];
+        map = null; markers = []; pendingFocus = null;
         if (container) container.innerHTML = "";
       },
       selectPlace: function (index) {
         selectedIndex = (index === null || index === undefined) ? null : index;
         applySelected();
-      }
+      },
+      focusPlace: focusPlace
     };
   }
 

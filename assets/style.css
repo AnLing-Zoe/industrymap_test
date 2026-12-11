@@ -121,6 +121,18 @@ button, [role="button"], select, summary, input:not([type="checkbox"], [type="ra
         background:var(--pc, var(--pin-mark)); border:2px solid #fff; box-shadow:0 2px 6px rgba(10,30,50,.35); }
       .pin > span{ transform:rotate(45deg); }
       .pin--on{ outline:3px solid color-mix(in srgb, var(--accent) 45%, transparent); }
+      /* 被選中的地圖標記：放大、加粗外框、置頂、脈衝光暈，聚焦後一眼看得出
+         （MapLibre 標記本身已是絕對定位，只加 z-index，不改 position） */
+      .map-marker--on{ z-index:10; }
+      .map-marker--on .pin{ width:34px; height:34px; font-size:15px; border:3px solid #fff;
+        outline:3px solid var(--accent);
+        box-shadow:0 0 0 6px color-mix(in srgb, var(--accent) 30%, transparent), 0 4px 12px rgba(10,30,50,.45);
+        animation:pin-pulse 1.6s ease-out infinite; }
+      @keyframes pin-pulse{
+        0%{ box-shadow:0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent), 0 4px 12px rgba(10,30,50,.45); }
+        70%{ box-shadow:0 0 0 14px transparent, 0 4px 12px rgba(10,30,50,.45); }
+        100%{ box-shadow:0 0 0 0 transparent, 0 4px 12px rgba(10,30,50,.45); }
+      }
       .row-main{ flex:1; min-width:0; }
       .row-name{ font-weight:700; font-size:14.5px; line-height:1.35; }
       .row-name .site{ font-weight:500; color:var(--muted); font-size:13px; }

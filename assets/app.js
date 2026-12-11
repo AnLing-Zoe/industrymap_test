@@ -443,7 +443,7 @@
         });
         /* 點到特定企業時，地圖鏡頭要真的移動到該企業位置：函式庫的
            selectPlace 只換標記的選取狀態、不移動鏡頭，所以改走
-           focusMapOnSelection 以該企業為中心重新掛載地圖。 */
+           focusMapOnSelection 以 flyTo 移動鏡頭，不重建地圖。 */
         if (focusMap) focusMapOnSelection(s);
         $("dCat").textContent = s.cat;
         $("dCat").style.background = CATS[s.cat].color;
@@ -690,10 +690,11 @@
       }
       var syncMapTimer = null;
       var focusTimer = null;
-      /* 把地圖鏡頭聚焦到被點選的企業：函式庫的 selectPlace 只改標記選取狀態、
-         不移動鏡頭，所以作法是延遲一拍（避開在標記點擊事件裡同步銷毀舊地圖）
-         再以該企業為 center 重新掛載。mountDynamicMap 會依目前的園區／分類
-         篩選重算據點清單，所以就算篩選剛切換、索引還沒更新也沒關係。 */
+      /* 把地圖鏡頭聚焦到被點選的企業：地圖已經掛好時只移動鏡頭、絕對不重建。
+         舊寫法每次聚焦都 destroy 後重新掛載（重新載 style、重掛標記），
+         標記常在重建後出不來，放大後畫面內一顆標記都沒有。
+         只有地圖還沒掛好、或該企業不在目前篩選的地圖據點內時，
+         才退回 mountDynamicMap 重掛。 */
       function focusMapOnSelection(site){
         if (mapFailed || !site) return;
         if (currentView === "3d") switchView("map");
@@ -701,7 +702,13 @@
         if (focusTimer) clearTimeout(focusTimer);
         focusTimer = setTimeout(function(){
           focusTimer = null;
-          mountDynamicMap(site);
+          var idx = curIndexById[site.id];
+          if (mapHandle && typeof mapHandle.focusPlace === "function" && idx !== undefined){
+            try { mapHandle.focusPlace(idx, 15); }
+            catch (e){ mountDynamicMap(site); }
+          } else {
+            mountDynamicMap(site);
+          }
           ensureStageVisible();
         }, 80);
       }
