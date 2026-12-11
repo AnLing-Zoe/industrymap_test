@@ -13,6 +13,8 @@
       var geoToken = 0;
       var activeCat = "全部";
       var activePark = "全部";
+      var PAGE_SIZE = 10;
+      var currentPage = 1;
       var selectedId = null;
       var mapHandle = null;
       var mapIndexById = {};
@@ -99,34 +101,33 @@
       function renderParkNote(){
         var el = $("parkNote");
         if (activePark === "全部"){
-          el.innerHTML = "竹科是逐棟細部據點；其他 9 個園區先收錄代表企業（多為上市櫃工廠），完整逐家名錄（中壢 744 家、湖口 428 家、觀音 375 家…）請看下方園區總覽的原文連結。";
+          el.textContent = "竹科為逐棟據點；其他園區為代表企業。";
           return;
         }
         var p = PARK_BY_ID[activePark];
-        el.innerHTML = "<b style='color:var(--ink)'>" + p.name + "</b>・" + p.city + "・" + p.area + "・名錄 " + p.firms + "・" + p.listed + "。<br>" + p.desc +
-          ' <a href="' + p.url + '" target="_blank" rel="noopener">' + p.urlLabel + " →</a>";
+        el.textContent = p.name + "・" + p.city + "・" + p.area + "・名錄 " + p.firms + "・" + p.listed + "。";
       }
+      /* 園區總覽卡只做外部連結：點了開原文（新分頁），不再當篩選用；篩選只留上方園區按鈕。 */
       function renderParkGrid(){
         var grid = $("parkGrid"); grid.innerHTML = "";
         PARKS.forEach(function(p){
-          var card = document.createElement("button");
-          card.type = "button";
-          card.className = "park-card" + (activePark === p.id ? " on" : "");
+          var card = document.createElement("a");
+          card.className = "park-card";
+          card.href = p.url;
+          card.target = "_blank";
+          card.rel = "noopener";
           card.innerHTML =
             '<span class="pc-top"><span class="pc-name">' + p.name + '</span><span class="pc-city">' + p.city + "</span></span>" +
             (p.detail ? '<span class="pc-badge">本頁細部據點・含立體模型</span>' : '<span class="pc-badge">代表企業據點</span>') +
             '<span class="pc-stats"><span>名錄 <b>' + p.firms + '</b></span><span>' + p.listed + '</span><span>' + p.area + "</span></span>" +
             '<span class="pc-comp">' + p.desc + "</span>" +
-            '<span class="pc-link">點此篩選此園區 ↑・' + p.urlLabel + "</span>";
-          card.addEventListener("click", function(ev){
-            setPark(p.id, true);
-            window.scrollTo({ top: 0, behavior: "smooth" });
-          });
+            '<span class="pc-link">原文（外部連結，新分頁）：' + p.urlLabel + "</span>";
           grid.appendChild(card);
         });
       }
       function setPark(id, rerender){
         activePark = id;
+        currentPage = 1;
         renderParkChips();
         renderList();
         /* 地圖跟著篩選走：只留這個園區的圖標，畫面收斂到該園區上方。
@@ -145,6 +146,7 @@
           b.addEventListener("click", function(){
             if (p.id === "gps"){ requestLocation(true); return; }
             origin = { lat: p.lat, lng: p.lng, label: p.name, isGPS: false };
+            currentPage = 1;
             setLocUI(false, "出發點：" + p.name);
             refresh();
           });
@@ -195,6 +197,7 @@
           origin = { lat: pos.coords.latitude, lng: pos.coords.longitude, label:"我的目前位置", isGPS:true,
                      address:null, shortAddr:null, addrState:"loading", accuracy: pos.coords.accuracy || null };
           setLocUI(true, "已定位：解析地址中…");
+          currentPage = 1;
           refresh();
           resolveAddress(pos.coords.latitude, pos.coords.longitude, token);
         }, function(){
@@ -350,13 +353,36 @@
             b.appendChild(d);
           }
           b.appendChild(document.createTextNode(name === "全部" ? "全部公司" : name));
-          b.addEventListener("click", function(){ activeCat = name; renderCatChips(); renderList(); syncMap(); });
+          b.addEventListener("click", function(){ activeCat = name; currentPage = 1; renderCatChips(); renderList(); syncMap(); });
           wrap.appendChild(b);
         });
       }
 
-      /* ============ 最近公司列表 ============ */
+      /* ============ 最近公司列表（每頁 10 筆＋分頁） ============ */
       var rowById = {};
+      function renderPager(total, totalPages){
+        var pager = $("pager");
+        if (!pager) return;
+        pager.innerHTML = "";
+        if (totalPages <= 1){ pager.hidden = true; return; }
+        pager.hidden = false;
+        function pageBtn(label, page, disabled, on){
+          var b = document.createElement("button");
+          b.type = "button"; b.className = "pager-btn" + (on ? " on" : "");
+          b.textContent = label; b.disabled = !!disabled;
+          b.addEventListener("click", function(){ currentPage = page; renderList(); });
+          pager.appendChild(b);
+        }
+        pageBtn("上一頁", currentPage - 1, currentPage <= 1, false);
+        var start = Math.max(1, Math.min(currentPage - 2, totalPages - 4));
+        var end = Math.min(totalPages, start + 4);
+        for (var p = start; p <= end; p++) pageBtn(String(p), p, false, p === currentPage);
+        pageBtn("下一頁", currentPage + 1, currentPage >= totalPages, false);
+        var info = document.createElement("span");
+        info.className = "pager-info";
+        info.textContent = "第 " + currentPage + " / " + totalPages + " 頁・共 " + total + " 個據點";
+        pager.appendChild(info);
+      }
       function renderList(){
         var list = $("placeList"); list.innerHTML = ""; rowById = {};
         var all = sortedSites();
@@ -365,10 +391,15 @@
         var rows = all.filter(function(r){
           return inPark(r.site) && (activeCat === "全部" || r.site.cat === activeCat);
         });
+        var totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+        if (currentPage > totalPages) currentPage = totalPages;
+        if (currentPage < 1) currentPage = 1;
+        var pageRows = rows.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
         $("listCount").textContent = "共 " + rows.length + " 個據點";
         var parkLabel = activePark === "全部" ? "" : "・" + PARK_BY_ID[activePark].short;
         $("listTitle").textContent = (activeCat === "全部" ? "離你最近的公司" : "離你最近的" + activeCat + "公司") + parkLabel;
-        rows.forEach(function(r){
+        renderPager(rows.length, totalPages);
+        pageRows.forEach(function(r){
           var s = r.site, c = r.c;
           var li = document.createElement("li");
           var btn = document.createElement("button");
@@ -419,7 +450,7 @@
         $("dSite").innerHTML = s.site + (s.note ? '<span class="badge-build">' + s.note + "</span>" : "");
         $("dAddr").textContent = s.city + s.addr;
         $("dDist").textContent = fmtKm(c.roadKm);
-        $("dFrom").textContent = "預估道路距離（直線 " + fmtKm(c.km) + "）・出發點：" + origin.label + (origin.address ? "（" + origin.address + "）" : "");
+        $("dFrom").textContent = "預估道路距離（直線 " + fmtKm(c.km) + "）";
         var modes = [
           { lb:"開車", tm: c.drive },
           { lb:"機車", tm: c.scooter },
@@ -432,9 +463,7 @@
         $("dDrive").href = dirUrl(s, "driving");
         $("dTransit").href = dirUrl(s, "transit");
         $("dView").href = searchUrl(s);
-        $("dNote").textContent = s.park === "hsinchu"
-          ? "上方距離是「預估道路距離」：以你目前出發點到此據點的直線距離 × 1.32 繞路係數估算，才能跟導航里程對照；通勤時間也依此估算。點「開車導航／大眾運輸」會開啟 Google 地圖，依即時路況給你精確路線與里程。"
-          : "此為代表企業據點：只有查證到各自不同門牌者才拆成獨立據點（例如台達電中壢一／三／五／六廠、台達電龜山桃園一／二／五廠、欣興山鶯一／二廠與精載一廠、健鼎平鎮廠／三廠／鼎群廠，來源為公司年報與經濟部園區名錄）；其餘多廠址公司因尚無各自門牌可查證，合併為單一路段級據點並標示「多廠址待查」，不再以偏移座標拆成一廠／二廠。上方距離是預估道路距離（直線 × 1.32）；點導航會開啟 Google 地圖給精確路線。完整逐家名錄見下方園區總覽原文。";
+        $("dNote").textContent = "預估道路距離（直線 × 1.32）。導航以 Google 地圖即時路況為準。";
         $("detailCard").hidden = false;
         if (window.__isoSelect) window.__isoSelect(id);
       }
@@ -495,6 +524,7 @@
           if (s0){
             activePark = s0.park;
             if (activeCat !== "全部" && s0.cat !== activeCat) activeCat = "全部";
+            currentPage = 1;
             renderParkChips(); renderCatChips(); renderList(); syncMap();
           }
         }

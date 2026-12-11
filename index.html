@@ -63,13 +63,10 @@
             <span id="listCount"></span>
           </div>
           <ol class="place-list" id="placeList"></ol>
+          <div class="pager" id="pager" aria-label="列表分頁"></div>
 
           <div class="foot">
-            資料來源：竹科據點依
-            <a href="https://www.sipa.gov.tw/home.jsp?serno=201001210039&mserno=201001210037&menudata=ChineseMenu&contlink=ap/introduction_2_5.jsp&serno3=201002010011" target="_blank" rel="noopener">新竹科學園區管理局・園區廠商名錄</a>
-            及各公司公開資訊整理；其他北部園區的園區規模、廠商家數與代表企業，整理自
-            <a href="https://cre-hub.net/blog/t/map" target="_blank" rel="noopener">商仲賈維斯・產業地圖</a>
-            各園區專文（資料源頭為各園區服務中心公開廠商名錄，查詢時間 2026 年 10～11 月）。本頁每個園區先收錄代表企業並標示其所在道路／門牌（有確切門牌者直接標出），完整逐家名錄請點下方園區卡片連到原文。通勤時間為依距離推估，實際路況請以導航為準。
+            資料來源：<a href="https://www.sipa.gov.tw/home.jsp?serno=201001210039&mserno=201001210037&menudata=ChineseMenu&contlink=ap/introduction_2_5.jsp&serno3=201002010011" target="_blank" rel="noopener">竹科管理局・園區廠商名錄</a>、<a href="https://cre-hub.net/blog/t/map" target="_blank" rel="noopener">商仲賈維斯・產業地圖</a>。通勤時間為推估，實際以導航為準。
           </div>
         </aside>
 
@@ -100,15 +97,15 @@
               <a class="btn" id="dTransit" target="_blank" rel="noopener">大眾運輸</a>
               <a class="btn" id="dView" target="_blank" rel="noopener">查看地點</a>
             </div>
-            <div class="d-note" id="dNote">通勤時間以你目前出發點的直線距離推估（含繞路係數）；點「開車導航／大眾運輸」會開啟 Google 地圖，依即時路況給你精確路線。</div>
+            <div class="d-note" id="dNote">預估道路距離（直線 × 1.32）。導航以 Google 地圖即時路況為準。</div>
           </div>
         </section>
       </div>
     </div>
 
     <section class="parks-sec" aria-label="北部園區總覽">
-      <h2>北部園區總覽 — 點園區直接篩選地圖</h2>
-      <p class="lede">以下 10 個園區的家數、面積與上市櫃家數，來自 <a href="https://cre-hub.net/blog/t/map" target="_blank" rel="noopener">商仲賈維斯・產業地圖</a> 逐園區盤點（把各園區服務中心公開名錄一家一家定位到門牌）。竹科在本頁有逐棟細部據點；其他園區考量資料量（光中壢就 744 家），先以「園區分區 ＋ 代表企業據點」匯入，完整逐家位置圖與名錄查詢在每張卡片的原文連結裡。</p>
+      <h2>北部園區總覽</h2>
+      <p class="lede">家數、面積與上市櫃家數來自 <a href="https://cre-hub.net/blog/t/map" target="_blank" rel="noopener">商仲賈維斯・產業地圖</a>。點卡片開原文（新分頁）；篩選請用上方園區按鈕。</p>
       <div class="park-grid" id="parkGrid"></div>
     </section>
 
