@@ -723,22 +723,39 @@
         mountDynamicMap();
       }
 
-      /* ============ 啟動（資料改由 data/*.json 載入，不再寫死在 JS 裡） ============ */
+      /* ============ 啟動 ============
+         資料優先走 <script src="./data/data.js"> 注入的 window.APP_DATA
+         （script 標籤載入正常；fetch 在部分瀏覽器環境會被擋，導致整個
+         列表掛掉）。只有 APP_DATA 不存在時，才退回 fetch data/*.json。 */
       async function boot(){
         try {
-          var res = await Promise.all([
-            fetch("data/companies.json"), fetch("data/parks.json"),
-            fetch("data/categories.json"), fetch("data/presets.json")
-          ]);
-          res.forEach(function(r){ if (!r.ok) throw new Error("data load failed: " + r.status); });
-          var data = await Promise.all(res.map(function(r){ return r.json(); }));
-          SITES = data[0]; PARKS = data[1]; CATS = data[2]; PRESETS = data[3];
+          if (window.APP_DATA && window.APP_DATA.companies && window.APP_DATA.parks){
+            SITES = window.APP_DATA.companies; PARKS = window.APP_DATA.parks;
+            CATS = window.APP_DATA.categories; PRESETS = window.APP_DATA.presets;
+          } else {
+            var files = ["data/companies.json", "data/parks.json",
+                         "data/categories.json", "data/presets.json"];
+            var res = await Promise.all(files.map(function(f){
+              return fetch(f).then(function(r){
+                if (!r.ok) throw new Error(f + " 回應 " + r.status);
+                return r.json().catch(function(err){
+                  throw new Error(f + " 解析失敗：" + err.message);
+                });
+              }).catch(function(err){
+                throw new Error(f + " 載入失敗：" + err.message);
+              });
+            }));
+            SITES = res[0]; PARKS = res[1]; CATS = res[2]; PRESETS = res[3];
+          }
           rebuildParkIndex(); rebuildSiteIndex();
           curMapSites = SITES.slice();
           curIndexById = {}; curMapSites.forEach(function(s, i){ curIndexById[s.id] = i; });
         } catch (e) {
+          var msg = (e && e.message) ? e.message : String(e);
           document.getElementById("placeList").innerHTML =
-            '<li><div style="font-size:13.5px;color:var(--muted);padding:10px 4px">公司資料載入失敗（data/companies.json），請確認以 http 伺服器開啟本頁而非直接開檔案。</div></li>';
+            '<li><div style="font-size:13.5px;color:var(--muted);padding:10px 4px">公司資料載入失敗：' +
+            msg.replace(/</g, "&lt;") +
+            '。請截圖回報此訊息。</div></li>';
           console.error(e);
           return;
         }
